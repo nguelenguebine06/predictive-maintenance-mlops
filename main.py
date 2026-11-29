@@ -56,16 +56,15 @@ def main():
 
     print("\nLANCEMENT DE L'EXPÉRIENCE")
 
-    print("Fold externe sélectionné : événement 1")
-    print("Entraînement externe : 3 événements")
-    print("Test externe : événement 1")
+    print("Folds externes : événements 1, 2, 3 et 4")
+    print("Validation : Leave-One-Event-Out (LOEO)")
     print("Sélection du seuil : validations internes")
 
     results = run_loeo_experiment(
         raw_df=raw_df,
         labeled_df=labeled_df,
         config=config,
-        outer_event_ids=[4],
+        outer_event_ids=[1, 2, 3, 4],
     )
 
     print("\n" + "=" * 60)
