@@ -6,7 +6,9 @@ import pandas as pd
 from src.data.ingestion import load_config
 from src.pipelines.validation import build_loeo_folds
 from src.pipelines.features_pipeline import prepare_fold_data
+import pytest
 
+pytestmark = pytest.mark.requires_data
 
 def test_features_pipeline_all_folds():
     config = load_config()

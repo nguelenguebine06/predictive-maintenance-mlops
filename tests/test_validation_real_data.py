@@ -4,7 +4,9 @@ import pandas as pd
 
 from src.data.ingestion import load_config
 from src.pipelines.validation import build_loeo_folds
+import pytest
 
+pytestmark = pytest.mark.requires_data
 
 def test_loeo_validation_on_real_dataset():
     config = load_config()

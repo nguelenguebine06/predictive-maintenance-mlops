@@ -3,6 +3,9 @@ data/raw/MetroPT3(AirCompressor).csv
 data/processed/MetroPT3_labeled.csv
 data/processed/metropt3_feature_engineered.csv
 
+# Configuration DVC locale et authentification
+.dvc/config.local
+
 # Modèles générés
 /models/
 *.pkl
@@ -44,3 +47,14 @@ mlruns/
 
 # Archives de données volumineuses
 data/raw/*.zip
+
+# Sauvegardes locales MLflow
+backup_mlflow/
+
+# Prédictions générées : conserver les métriques synthétiques
+assets/predictions_*.csv.gz
+assets/diagnostics/**/predictions.csv.gz
+
+# Bases et artefacts locaux
+*.db
+mlflow_artifacts/

@@ -84,6 +84,46 @@ features:
     - target_event
     - Unnamed: 0
 
+  selected: engineered
+
+  engineered:
+    - TP2_diff
+    - Oil_temperature_diff
+    - Motor_current_diff
+
+    - TP2_rolling_mean_1min
+    - Oil_temperature_rolling_mean_1min
+    - Motor_current_rolling_mean_1min
+
+    - TP2_rolling_mean_5min
+    - Oil_temperature_rolling_mean_5min
+    - Motor_current_rolling_mean_5min
+
+    - pressure_gap_TP3_Reservoirs
+    - pressure_gap_TP2_TP3
+
+  feature_sets:
+    baseline: [ ]
+
+    rolling_1min:
+      - TP2_rolling_mean_1min
+      - Oil_temperature_rolling_mean_1min
+      - Motor_current_rolling_mean_1min
+
+    rolling_5min:
+      - TP2_rolling_mean_5min
+      - Oil_temperature_rolling_mean_5min
+      - Motor_current_rolling_mean_5min
+
+    differences_interactions:
+      - TP2_diff
+      - Oil_temperature_diff
+      - Motor_current_diff
+      - pressure_gap_TP3_Reservoirs
+      - pressure_gap_TP2_TP3
+
+    engineered: [ ]
+
 validation:
 
   strategy: leave_one_event_out

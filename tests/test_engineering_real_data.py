@@ -3,7 +3,9 @@ import numpy as np
 
 from src.data.ingestion import load_config, load_dataset
 from src.features.engineering import engineer_features
+import pytest
 
+pytestmark = pytest.mark.requires_data
 
 def test_feature_engineering_on_real_dataset():
     config = load_config()

@@ -3,13 +3,13 @@ import pandas as pd
 import pytest
 from src.data.ingestion import load_config, load_dataset
 
-
+@pytest.mark.requires_data
 def test_load_dataset_returns_dataframe():
     df = load_dataset()
 
     assert isinstance(df, pd.DataFrame)
 
-
+@pytest.mark.requires_data
 def test_load_dataset_has_expected_shape():
     df = load_dataset()
 

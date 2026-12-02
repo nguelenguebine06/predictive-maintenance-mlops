@@ -1,25 +1,99 @@
 
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
+from src.models.model_factory import build_model_pipeline
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
 
 
-def build_training_pipeline(config: dict) -> Pipeline:
+
+def get_feature_columns(config):
+    feature_config = config["features"]
+
+    selected = feature_config.get("selected", "baseline")
+
+    baseline = list(feature_config["baseline"])
+    feature_sets = feature_config.get("feature_sets", {})
+
+    if selected == "baseline":
+        return baseline
+
+    if selected == "engineered":
+        engineered = list(feature_config.get("engineered", []))
+        return baseline + engineered
+
+    if selected in (
+        "rolling_1min",
+        "rolling_5min",
+        "differences_interactions",
+    ):
+        if selected not in feature_sets:
+            raise ValueError(
+                f"Configuration de variables absente : {selected}"
+            )
+
+        return baseline + list(feature_sets[selected])
+
+    raise ValueError(
+        f"Configuration de variables inconnue : {selected}"
+    )
+
+
+
+def build_training_pipeline(
+    config: dict,
+    y_train=None,
+) -> Pipeline:
+    """
+    Construit le pipeline du modèle sélectionné dans config.yaml.
+    """
 
     model_config = config["model"]
-    parameters = model_config["parameters"]
-    preprocessing = model_config["preprocessing"]
 
-    if preprocessing["scaling"] != "standard":
-        raise ValueError("Scaling non supporté.")
+    # Validation du prétraitement
+    preprocessing_config = model_config.get("preprocessing", {})
+    scaling = preprocessing_config.get("scaling", "standard")
 
-    pipeline = Pipeline(steps=[
-        ("scaler", StandardScaler()),
-        ("classifier", LogisticRegression(**parameters)),
-    ])
+    if scaling != "standard":
+        raise ValueError(
+            f"Scaling non supporté : {scaling}. "
+            "Seul le scaling 'standard' est accepté."
+        )
 
-    return pipeline
+    configured_name = model_config["name"]
+
+    # Normalisation des noms de modèles
+    model_aliases = {
+        "logisticregression": "logistic_regression",
+        "logistic_regression": "logistic_regression",
+        "randomforest": "random_forest",
+        "randomforestclassifier": "random_forest",
+        "random_forest": "random_forest",
+        "histgradientboosting": "hist_gradient_boosting",
+        "histgradientboostingclassifier": "hist_gradient_boosting",
+        "hist_gradient_boosting": "hist_gradient_boosting",
+        "xgbclassifier": "xgboost",
+        "xgboost": "xgboost",
+        "lgbmclassifier": "lightgbm",
+        "lightgbm": "lightgbm",
+    }
+
+    normalized_name = (
+        configured_name.lower()
+        .replace(" ", "")
+        .replace("-", "")
+    )
+
+    if normalized_name not in model_aliases:
+        raise ValueError(
+            f"Modèle inconnu dans config.yaml : {configured_name}"
+        )
+
+    model_name = model_aliases[normalized_name]
+
+    return build_model_pipeline(
+        model_name=model_name,
+        y_train=y_train,
+    )
+
 
 
 def split_features_target(
@@ -31,11 +105,9 @@ def split_features_target(
     """
 
     data_config = config["data"]
-    feature_config = config["features"]
-
     target_column = data_config["target_column"]
 
-    feature_columns = feature_config["baseline"]
+    feature_columns = get_feature_columns(config)
 
     required_columns = [
         *feature_columns,
@@ -85,10 +157,11 @@ def train_model(
     if y_train.nunique() != 2:
         raise ValueError("Les deux classes sont nécessaires.")
 
-    if X_train.isna().any().any():
+    has_imputer = "imputer" in pipeline.named_steps
+
+    if X_train.isna().any().any() and not has_imputer:
         raise ValueError(
-            "Missing values detected in X_train. "
-            "Imputation must be handled explicitly."
+            "Missing values detected without an imputer in the pipeline."
         )
 
     pipeline.fit(X_train, y_train)

@@ -37,6 +37,26 @@ def build_loeo_folds(df: pd.DataFrame, config: dict) -> list[dict]:
 
     folds = []
 
+    events = sorted(
+        config["target"]["events"],
+        key=lambda event: pd.Timestamp(event["start"])
+    )
+
+    for previous, current in zip(events, events[1:]):
+        previous_end = (
+                pd.Timestamp(previous["end"]) + after
+        )
+        current_start = (
+                pd.Timestamp(current["start"]) - before
+        )
+
+        if current_start <= previous_end:
+            raise ValueError(
+                "Chevauchement entre les fenêtres de test "
+                f"des événements {previous['event_id']} "
+                f"et {current['event_id']}."
+            )
+
     for event in config["target"]["events"]:
         event_id = event["event_id"]
         start = pd.Timestamp(event["start"])
@@ -57,6 +77,17 @@ def build_loeo_folds(df: pd.DataFrame, config: dict) -> list[dict]:
 
         if not (df.loc[test_mask, event_id_col] == event_id).any():
             raise ValueError(f"Événement {event_id} absent du test.")
+
+        event_rows = df[event_id_col] == event_id
+
+        if not timestamps.loc[event_rows].between(
+                start,
+                end,
+                inclusive="both",
+        ).all():
+            raise ValueError(
+                f"Dates incohérentes pour l'événement {event_id}."
+            )
 
         folds.append({
             "event_id": event_id,

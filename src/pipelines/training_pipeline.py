@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-
+from src.models.hyperparameters import get_model_parameters
 from src.tracking.mlflow_tracking import (
     setup_mlflow,
     start_run,
@@ -15,6 +15,7 @@ from src.models.training import (
     build_training_pipeline,
     split_features_target,
     train_model,
+    get_feature_columns,
 )
 
 import tempfile
@@ -113,12 +114,23 @@ def run_loeo_experiment(
 
         outer_event_id = outer_fold["event_id"]
 
+        model_family = config["model"]["name"]
+        feature_set = config["features"].get("selected", "baseline")
+        feature_columns = get_feature_columns(config)
+
         with start_run(
-                run_name=f"LOEO-fold-event-{outer_event_id}",
+                run_name=(
+                        f"LOEO-{model_family}-{feature_set}"
+                        f"-fold-event-{outer_event_id}"
+                ),
                 tags={
+                    "experiment_type": "algorithm_benchmark",
                     "validation_strategy": "LOEO",
                     "outer_event_id": str(outer_event_id),
-                    "model_type": config["model"]["name"],
+                    "model_type": model_family,
+                    "model_family": model_family,
+                    "feature_set": feature_set,
+                    "n_features": str(len(feature_columns)),
                 },
         ):
             print(f"\n===== FOLD EXTERNE {outer_event_id} =====")
@@ -179,7 +191,10 @@ def run_loeo_experiment(
                     config,
                 )
 
-                model = build_training_pipeline(config)
+                model = build_training_pipeline(
+                    config,
+                    y_train=y_train,
+                )
 
                 train_model(
                     model,
@@ -331,7 +346,10 @@ def run_loeo_experiment(
             # 5. Réentraînement sur le train externe complet
             # --------------------------------------------------
 
-            final_model = build_training_pipeline(config)
+            final_model = build_training_pipeline(
+                config,
+                y_train=y_train,
+            )
 
             train_model(
                 final_model,
@@ -402,15 +420,39 @@ def run_loeo_experiment(
                 "inner_folds": len(inner_folds),
                 "inner_validation_samples": len(y_inner),
                 "threshold_beta": config["validation"]["threshold_selection"]["beta"],
-                "model_name": config["model"]["name"],
-                "features": ",".join(config["features"]["baseline"]),
+                "model_type": config["model"]["name"],
+                "model_family": config["model"]["name"].lower().replace(" ", "_"),
+                "features": ",".join(feature_columns),
+                "feature_set": feature_set,
+                "n_features": len(feature_columns),
             }
 
-            # Paramètres du modèle
-            for name, value in config["model"]["parameters"].items():
-                mlflow_parameters[f"model_{name}"] = (
-                    str(value) if isinstance(value, (dict, list, tuple)) else value
+            # Paramètres réellement utilisés par le classifieur
+            model_name = config["model"]["name"]
+
+            configured_parameters = get_model_parameters(model_name)
+
+            classifier_parameters = (
+                final_model.named_steps["classifier"].get_params(deep=False)
+            )
+
+            effective_parameters = {
+                name: classifier_parameters[name]
+                for name in configured_parameters
+                if name in classifier_parameters
+            }
+
+            # Paramètre calculé dynamiquement pour XGBoost
+            if model_name == "xgboost":
+                effective_parameters["scale_pos_weight"] = (
+                    classifier_parameters["scale_pos_weight"]
                 )
+
+            for name, value in effective_parameters.items():
+                if isinstance(value, (dict, list, tuple)):
+                    value = str(value)
+
+                mlflow_parameters[f"model_{name}"] = value
 
             log_parameters(mlflow_parameters)
 

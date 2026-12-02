@@ -98,20 +98,21 @@ def log_metrics(metrics: dict, step: int | None = None) -> None:
     mlflow.log_metrics(metrics, step=step)
 
 
-def log_model(
-    model,
-    artifact_name: str = "model",
-):
+
+
+def log_model(model, artifact_name="model"):
     """
-    Enregistre un modèle Scikit-learn dans MLflow.
+    Enregistre un modèle Scikit-learn dans MLflow
+    avec le format de sérialisation CloudPickle.
     """
 
-    if not artifact_name.strip():
+    if not isinstance(artifact_name, str) or not artifact_name.strip():
         raise ValueError("artifact_name cannot be empty.")
 
     return mlflow.sklearn.log_model(
         sk_model=model,
         name=artifact_name,
+        serialization_format="cloudpickle",
     )
 
 

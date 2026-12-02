@@ -20,6 +20,7 @@ def config():
             "baseline": ["TP2", "TP3", "Motor_current"],
         },
         "model": {
+            "name": "logistic_regression",
             "parameters": {
                 "class_weight": "balanced",
                 "max_iter": 2000,
@@ -59,15 +60,14 @@ def test_build_training_pipeline(config):
 
     assert pipeline is not None
     assert list(pipeline.named_steps.keys()) == [
+        "imputer",
         "scaler",
         "classifier",
     ]
 
+    assert pipeline.named_steps["imputer"] is not None
     assert pipeline.named_steps["scaler"] is not None
     assert pipeline.named_steps["classifier"] is not None
-
-    assert "imputer" not in pipeline.named_steps
-
 
 def test_split_features_target(config, sample_data):
     X, y = split_features_target(sample_data, config)
@@ -127,7 +127,7 @@ def test_train_model(sample_data, config):
     assert hasattr(trained_model, "predict_proba")
 
 
-def test_train_model_rejects_missing_values(sample_data, config):
+def test_train_model_handles_missing_values(sample_data, config):
     X, y = split_features_target(sample_data, config)
 
     X.loc[0, "TP2"] = np.nan
@@ -135,9 +135,10 @@ def test_train_model_rejects_missing_values(sample_data, config):
 
     pipeline = build_training_pipeline(config)
 
-    with pytest.raises(ValueError, match="Missing values"):
-        train_model(pipeline, X, y)
+    trained_model = train_model(pipeline, X, y)
 
+    assert trained_model is pipeline
+    assert hasattr(trained_model, "predict")
 
 def test_train_model_rejects_empty_data(config):
     X = pd.DataFrame(columns=["TP2", "TP3", "Motor_current"])
